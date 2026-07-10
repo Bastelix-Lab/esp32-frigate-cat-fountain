@@ -1,0 +1,9 @@
+.pio/
+.vscode/
+secrets.h
+*.bin
+
+# privat — nicht veroeffentlichen
+frigate-config-full.yaml
+ha-badlicht.md
+ha-automation-dropin.yaml
