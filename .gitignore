@@ -7,3 +7,6 @@ secrets.h
 frigate-config-full.yaml
 ha-badlicht.md
 ha-automation-dropin.yaml
+
+# von PlatformIO/Arduino-Core erzeugt
+src/idf_component.yml

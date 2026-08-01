@@ -23,7 +23,7 @@ ESP32-S3 + OV5640 ──MJPEG/RTSP──► Frigate (NUC) ──► Coral TPU �
 
 | File | What it is |
 |------|-----------|
-| `src/main.cpp` | PlatformIO firmware: MJPEG over RTSP (port 554), OTA, OV5640 autofocus |
+| `src/main.cpp` | PlatformIO firmware: MJPEG over RTSP (port 554), OTA, OV5640 autofocus, MQTT privacy switch |
 | `platformio.ini` | Build config for the Freenove ESP32-S3 WROOM CAM |
 | `frigate-snippet.yaml` | Camera + zone + object config to merge into your Frigate `config.yaml` (tested on Frigate 0.17) |
 | `ha-automation.yaml` | Home Assistant helpers + automations: open on cat, run-on delay, safety cutoff, master switch |
@@ -76,6 +76,51 @@ every detection update via `mode: restart`), a hard safety cutoff in case
 Frigate decides a towel is a cat at 3 am, and instant close when the
 master switch goes off — useful when you're brushing your teeth and don't
 want an audience-activated faucet.
+
+## Switching the camera off (it's a bathroom)
+
+Use a smart plug in front of the power supply. Not MQTT, not a software
+switch — a plug. Two reasons, one of them the hard way.
+
+**You cannot turn this camera back on in software.** On the Freenove board
+`pin_pwdn` and `pin_reset` are both `-1`: the OV5640's reset lines aren't
+wired to the ESP. Call `esp_camera_deinit()` and the sensor is gone for
+good — `esp_camera_init()` won't bring it back, and neither will
+`ESP.restart()`, because a reboot never removes power from the sensor.
+Port 554 reopens, the RTSP server accepts connections, and not a single
+frame arrives. Frigate sits at 0 fps until someone power-cycles the thing.
+I tested this on hardware before removing the switch again. If your board
+does wire up PWDN, this may work for you — mine doesn't.
+
+**A plug is also the only version you can prove.** The red LED sits on the
+power rail, so no firmware can turn it off. Guests get told "the camera has
+no power" and can see it. A `person`-detection scheme can't offer that: the
+camera has to stay on to notice the person, which is exactly what you're
+trying to avoid, and you can't demonstrate it to anyone.
+
+So the firmware only reports over MQTT, it doesn't listen:
+
+| Topic | Payload |
+|-------|---------|
+| `katzentraenke/cam/available` | LWT, `online` / `offline` |
+| `katzentraenke/cam/diag` | every 60 s: uptime, heap, PSRAM, RSSI |
+
+The diagnostics earn their keep: when Frigate was stuck at 0 fps, that topic
+showed the camera itself was perfectly healthy (`heap 184 KB, rssi -37`),
+which pointed at the restarting ffmpeg process instead.
+
+Whatever triggers the plug, mind the trigger itself. A 24 GHz mmWave
+presence sensor will not do. I measured mine against 10 days of Frigate
+events — it fired on 59 % of the *nighttime* cat visits, when no human is in
+the room. Those sensors see cats just fine, so gating the camera on one
+would starve the fountain. What works is a door contact: only humans open
+the door, the cats use the flap in it. That splits human from cat
+physically rather than statistically. `ha-kamera-privacy.yaml` has the
+automations.
+
+Expect roughly 40–100 s from power-on until Frigate has its stream back:
+the ESP boots, then go2rtc has to reconnect. Micro-RTSP only serves one
+session at a time, so ffmpeg may need a couple of attempts.
 
 ## Known limits
 

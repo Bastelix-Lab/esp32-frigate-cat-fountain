@@ -1,0 +1,92 @@
+# Kamera-Abschaltung ueber den Bad-Tuerkontakt
+# ---------------------------------------------------------------------------
+# Regel in einem Satz, den man einem Gast sagen kann:
+#   "Tuer zu heisst Kamera aus."
+#
+# Warum ueber die Tuer und nicht ueber Bewegung: Nur Menschen oeffnen die Tuer,
+# die Katzen haben ihre Klappe unten drin. Das trennt Mensch und Katze
+# physisch. Der Radarsensor kann das nachweislich nicht — gemessen ueber
+# 10 Tage war er bei 153 von 259 naechtlichen Katzen-Events an.
+#
+# ANPASSEN vor dem Einspielen:
+#   binary_sensor.badtur_kontakt  -> echter Tuerkontakt (on = offen), fehlt noch
+#
+# switch.kamera_bad ist eine Gosund-Steckdose mit Tasmota vor dem
+# Kamera-Netzteil. Am Tasmota "PowerOnState 1" setzen und einmal per Neustart
+# pruefen — sonst bleibt die Kamera nach einem Stromausfall dunkel und
+# niemand merkt es.
+#
+# Der Tasmota ist hier absichtlich der Schalter und nicht der MQTT-Switch der
+# Firmware: stromlos ist die rote LED aus und das Geraet nachweislich tot —
+# das kann man einem Gast zeigen. Wer stattdessen ohne Reboot schalten will,
+# ersetzt das Ziel durch switch.kamera_katzentraenke.
+
+automation:
+  - alias: "Bad: Kamera aus wenn Tuer zu"
+    id: bad_kamera_aus
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.badtur_kontakt
+        to: "off"          # zu
+    action:
+      - service: switch.turn_off
+        target:
+          entity_id: switch.kamera_bad
+
+  - alias: "Bad: Kamera an wenn Tuer auf"
+    id: bad_kamera_an
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.badtur_kontakt
+        to: "on"           # offen
+    action:
+      - service: switch.turn_on
+        target:
+          entity_id: switch.kamera_bad
+
+  # Der Fehlerfall: Ein Gast macht die Tuer beim Rausgehen aus Gewohnheit zu.
+  # Dann bleibt die Kamera aus, obwohl niemand mehr drin ist, und die Katzen
+  # bekommen kein Wasser.
+  #
+  # Bewusst KEIN automatisches Wiedereinschalten nach Radar-Stille: Wer in der
+  # Badewanne liegt, bewegt sich minutenlang nicht, und der Sensor haelt nur
+  # rund eine Minute nach. Die Kamera wuerde ausgerechnet dann angehen. Lieber
+  # nachfragen als das Falsche automatisch tun.
+  - alias: "Bad: Hinweis wenn Kamera lange aus"
+    id: bad_kamera_lange_aus
+    mode: single
+    trigger:
+      - platform: state
+        entity_id: switch.kamera_bad
+        to: "off"
+        for: "00:30:00"
+    condition:
+      - condition: state
+        entity_id: binary_sensor.badtur_kontakt
+        state: "off"
+    action:
+      - service: notify.mobile_app_sm_s928b
+        data:
+          title: "Katzentraenke steht still"
+          message: >-
+            Die Bad-Tuer ist seit 30 min zu, die Kamera ist aus. Falls niemand
+            im Bad ist: Tuer auf, dann laeuft es wieder.
+          data:
+            actions:
+              - action: "BAD_KAMERA_AN"
+                title: "Kamera trotzdem einschalten"
+
+  - alias: "Bad: Kamera per Benachrichtigung einschalten"
+    id: bad_kamera_an_per_notify
+    mode: single
+    trigger:
+      - platform: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: "BAD_KAMERA_AN"
+    action:
+      - service: switch.turn_on
+        target:
+          entity_id: switch.kamera_bad
