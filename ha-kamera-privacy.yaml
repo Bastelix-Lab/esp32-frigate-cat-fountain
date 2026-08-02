@@ -8,18 +8,50 @@
 # physisch. Der Radarsensor kann das nachweislich nicht — gemessen ueber
 # 10 Tage war er bei 153 von 259 naechtlichen Katzen-Events an.
 #
-# ANPASSEN vor dem Einspielen:
-#   binary_sensor.badtur_kontakt  -> echter Tuerkontakt (on = offen), fehlt noch
+# Tuerkontakt seit 02.08.2026 montiert:
+#   binary_sensor.bad_tur_offnung   (Aqara-Magnetkontakt "Bad_Tür",
+#   device_class opening -> on = offen, off = zu; Batteriestand in
+#   sensor.bad_tur_batterie)
 #
 # switch.kamera_bad ist eine Gosund-Steckdose mit Tasmota vor dem
 # Kamera-Netzteil. Am Tasmota "PowerOnState 1" setzen und einmal per Neustart
 # pruefen — sonst bleibt die Kamera nach einem Stromausfall dunkel und
 # niemand merkt es.
 #
-# Der Tasmota ist hier absichtlich der Schalter und nicht der MQTT-Switch der
+# Der Tasmota ist hier absichtlich der Schalter und nicht ein MQTT-Switch der
 # Firmware: stromlos ist die rote LED aus und das Geraet nachweislich tot —
-# das kann man einem Gast zeigen. Wer stattdessen ohne Reboot schalten will,
-# ersetzt das Ziel durch switch.kamera_katzentraenke.
+# das kann man einem Gast zeigen. Eine Software-Abschaltung gibt es auf diesem
+# Board ohnehin nicht, der OV5640 kommt nach esp_camera_deinit() ohne echten
+# Power-Cycle nicht zurueck.
+#
+# WARUM DIE for:-ZEITEN — nicht wegnehmen:
+# Ein Magnetkontakt prellt. Beim Anbringen am 02.08. lagen 32 Zustands-
+# wechsel in drei Minuten, mehrere davon unter einer Sekunde auseinander.
+# Jeder Wechsel ohne Entprellung waere ein harter Power-Cycle der Kamera, und
+# nach jedem ist die Traenke minutenlang blind (siehe unten). Die Werte:
+#   aus nach 5 s  — Privatsphaere praktisch sofort, filtert nur das Prellen
+#   an  nach 10 s — verhindert einen kompletten Boot-Zyklus, wenn jemand die
+#                   Tuer nur kurz aufmacht und gleich wieder zuzieht
+#
+# ANLAUFZEIT NACH DEM EINSCHALTEN: rund 4 MINUTEN, nicht 40–100 s.
+# Am 02.08. am echten Tuerkontakt gemessen: Steckdose an um 09:53:58, erstes
+# nachweislich bewegte Bild um 09:57:58 — vier Minuten. Dazwischen lief die
+# Transcoding-Kette von go2rtc in einen eigenen Timeout
+# ("ERR [exec] timeout ... bad_waschbecken_main ... h264_vaapi"), danach kam
+# der Stream von allein hoch. Die 40–100 s aus dem ersten Test waren zu
+# optimistisch. Praktische Folge: Wer das Bad kurz betritt und die Tuer
+# zuzieht, nimmt den Katzen fuer rund 4 min das Wasser — die Entprellung
+# beim Einschalten ist dagegen fast gratis.
+#
+# camera_fps aus /api/stats taugt als Indikator NICHT: der Wert stand bei
+# 0.0, waehrend process_fps schon bei 3.5 lag. Verlaesslich ist nur, ob sich
+# /api/Bad_Waschbecken/latest.jpg ueber mehrere Sekunden wirklich aendert
+# (md5 vergleichen).
+#
+# from:/to: sind bewusst beide gesetzt. Mit nur `to: "off"` wuerde die
+# Automation auch feuern, wenn der Sensor nach einem HA-Neustart oder einer
+# leeren Batterie von "unavailable" auf "off" zurueckkommt — die Kamera ginge
+# aus, obwohl niemand im Bad ist.
 
 automation:
   - alias: "Bad: Kamera aus wenn Tuer zu"
@@ -27,8 +59,10 @@ automation:
     mode: single
     trigger:
       - platform: state
-        entity_id: binary_sensor.badtur_kontakt
+        entity_id: binary_sensor.bad_tur_offnung
+        from: "on"
         to: "off"          # zu
+        for: "00:00:05"
     action:
       - service: switch.turn_off
         target:
@@ -39,8 +73,10 @@ automation:
     mode: single
     trigger:
       - platform: state
-        entity_id: binary_sensor.badtur_kontakt
+        entity_id: binary_sensor.bad_tur_offnung
+        from: "off"
         to: "on"           # offen
+        for: "00:00:10"
     action:
       - service: switch.turn_on
         target:
@@ -48,7 +84,8 @@ automation:
 
   # Der Fehlerfall: Ein Gast macht die Tuer beim Rausgehen aus Gewohnheit zu.
   # Dann bleibt die Kamera aus, obwohl niemand mehr drin ist, und die Katzen
-  # bekommen kein Wasser.
+  # bekommen kein Wasser. Gleiches gilt, wenn die Knopfzelle im Tuerkontakt
+  # leer wird waehrend der letzte gemeldete Zustand "zu" war.
   #
   # Bewusst KEIN automatisches Wiedereinschalten nach Radar-Stille: Wer in der
   # Badewanne liegt, bewegt sich minutenlang nicht, und der Sensor haelt nur
@@ -64,7 +101,7 @@ automation:
         for: "00:30:00"
     condition:
       - condition: state
-        entity_id: binary_sensor.badtur_kontakt
+        entity_id: binary_sensor.bad_tur_offnung
         state: "off"
     action:
       - service: notify.mobile_app_sm_s928b
@@ -90,3 +127,21 @@ automation:
       - service: switch.turn_on
         target:
           entity_id: switch.kamera_bad
+
+  # Knopfzelle im Tuerkontakt. Ohne diesen Hinweis faellt der Ausfall erst auf,
+  # wenn die Katzen tagelang kein Wasser hatten.
+  - alias: "Bad: Tuerkontakt Batterie schwach"
+    id: bad_tuerkontakt_batterie
+    mode: single
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.bad_tur_batterie
+        below: 15
+    action:
+      - service: persistent_notification.create
+        data:
+          title: "Bad-Tuerkontakt: Batterie schwach"
+          message: >-
+            Der Tuerkontakt im Bad meldet
+            {{ states('sensor.bad_tur_batterie') }} % Restladung. Ohne ihn
+            haengt die Kamera in dem Zustand fest, den er zuletzt gemeldet hat.
