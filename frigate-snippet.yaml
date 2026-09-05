@@ -1,27 +1,47 @@
 # ============================================================
 # In bestehende NUC-Frigate config.yaml einfügen.
-# Getestet gegen Frigate 0.17-0 (deine Version).
+# Getestet gegen Frigate 0.17-2 (laufender Stand 2026-09-05).
 # ============================================================
 
 
-# ---- 1) go2rtc.streams: NEUE ZEILE ANHÄNGEN ----
-# (deine bestehenden wohnzimmer/arbeitszimmer/flurpi-Einträge unverändert lassen,
-#  nur diese eine Zeile am Ende von `go2rtc.streams` ergänzen)
+# ---- 1) go2rtc.streams: NEUEN EINTRAG ANHÄNGEN ----
+# (deine bestehenden wohnzimmer/arbeitszimmer/flurpi-Einträge unverändert
+#  lassen, nur diesen Block am Ende von `go2rtc.streams` ergänzen)
 #
-#   bad_waschbecken_main: rtsp://192.168.1.187:554/mjpeg/1
+#   bad_waschbecken_main:
+#     - rtsp://192.168.1.188:554/mjpeg/1
+#     - "ffmpeg:bad_waschbecken_main#video=h264#hardware"
 #
-# Hinweis: Micro-RTSP auf dem ESP unterstützt nur EINE Session gleichzeitig.
+# Micro-RTSP auf dem ESP unterstützt nur EINE Session gleichzeitig.
 # go2rtc hält genau eine Verbindung zum ESP und verteilt intern beliebig
 # viele Clients — Frigate (detect + record + Live-UI) bekommt damit alles
 # aus einem Stream. Genau dafür ist die Restream-Indirektion da.
+#
+# WARUM DER ZWEITE EINTRAG (H.264-Transcode) — nicht wegnehmen:
+# Frigates Live-View kann MJPEG nicht über MSE darstellen und fällt auf den
+# jsmpeg-Canvas2D-Renderer zurück. Der hat einen bekannten Bug, der grüne
+# Flächen und Streifen ins Bild zeichnet. Fix lt. Maintainer: zusätzlich eine
+# H.264-Variante transcodieren, dann nimmt Live-View MSE.
+# Preis dafür: Nach einem Kaltstart der Kamera läuft diese Kette erst in
+# einen eigenen go2rtc-Timeout ("ERR [exec] timeout ... h264_vaapi"), bevor
+# der Stream von allein hochkommt — gemessen rund 4 Minuten bis zum ersten
+# bewegten Bild. Das ist der Preis für ein brauchbares Live-Bild, kein Bug.
+#
+# ACHTUNG IP: Die Adresse steht hier hart drin. Bekommt der ESP per DHCP eine
+# neue, steht Frigate kommentarlos auf 0 fps (genau das ist am 2026-09-05
+# passiert: .187 -> .188). Entweder eine DHCP-Reservierung auf die MAC des
+# ESP setzen oder nach jedem Lease-Wechsel hier nachziehen. Auffindbar ist
+# das Board per mDNS: `avahi-resolve -4 -n esp32cam-katze.local`.
 
 
 # ---- 2) cameras: NEUE KAMERA AM ENDE EINFÜGEN ----
 cameras:
   Bad_Waschbecken:
     # KEIN hwaccel_args hier!
-    # vaapi ist für H.264/H.265. ESP liefert MJPEG → CPU-Decoder von ffmpeg
-    # ist günstiger und vaapi würde nur Warnungen werfen.
+    # vaapi ist für H.264/H.265. Frigate zieht aus dem Restream MJPEG →
+    # CPU-Decoder von ffmpeg ist günstiger und vaapi würde nur Warnungen
+    # werfen. (Der #hardware-Transcode oben in go2rtc ist etwas anderes:
+    # der erzeugt den H.264-Stream für die Live-UI, nicht für detect.)
     ffmpeg:
       input_args: preset-rtsp-restream
       inputs:
@@ -30,16 +50,18 @@ cameras:
             - detect
             - record
     detect:
-      # ESP streamt nativ 1280x720 ~10 fps, Frigate detect auf 5 fps reicht.
-      # Coral schafft das problemlos zusätzlich zu deinen anderen Cams.
-      width: 1280
-      height: 720
+      # ESP streamt nativ 800x600 SVGA (FRAMESIZE_SVGA in src/main.cpp).
+      # Coral SSD-MobileNet arbeitet intern auf 320x320, mehr braucht's
+      # nicht — spart gegenüber HD deutlich Bandbreite und CPU.
+      width: 800
+      height: 600
       fps: 5
     audio:
       enabled: false
     motion:
-      # Maine Coon bewegt sich schnell, Mike (= person) soll NICHT triggern.
-      # Trigger erfolgt sowieso nur über object detection, motion ist nur Vorfilter.
+      # Waschbecken-Glanz und Wasserspiegelungen können sonst Motion
+      # triggern. Der eigentliche Trigger ist ohnehin die Objekterkennung,
+      # motion ist nur Vorfilter.
       threshold: 30
     objects:
       track:
@@ -59,9 +81,10 @@ cameras:
           threshold: 0.75
     zones:
       becken:
-        # Platzhalter — in Frigate-UI exakt aufs Waschbecken zeichnen,
-        # sobald die Kamera fest montiert ist (Einstellungen → Zone Editor).
-        coordinates: 100,200,1180,200,1180,720,100,720
+        # Koordinaten sind Pixel der detect-Auflösung, also 800x600.
+        # Wer die Auflösung ändert, muss die Zone neu zeichnen
+        # (Frigate-UI → Einstellungen → Zone-Editor).
+        coordinates: 20,410,410,390,410,600,0,600
         objects:
           - cat
           - dog
@@ -82,8 +105,12 @@ cameras:
       retain:
         default: 7
     live:
+      # Frigate 0.16+ Syntax: live.streams als Dict (Label → go2rtc-Name).
+      # `stream_name` gibt's nicht mehr. Der Key ist das Label im Stream-
+      # Umschalter der UI. MSE picked automatisch die H.264-Variante aus
+      # go2rtc.streams, damit ist der jsmpeg-Grünbug umgangen.
       streams:
-        default: bad_waschbecken_main
+        Bad Waschbecken: bad_waschbecken_main
     # Bewusst NICHT gesetzt:
     #   - face_recognition (am Waschbecken sind nur Katzen + Mike,
     #     Mike-Gesicht macht Flurpi schon)
