@@ -129,3 +129,15 @@ session at a time, so ffmpeg may need a couple of attempts.
 - Weak WiFi drops frames; the Freenove board has a U.FL connector for an
   external antenna if needed.
 - No IR — at night the cats need some ambient light, or Coral sees nothing.
+
+## License and custom work
+
+Private, noncommercial use is allowed (PolyForm Noncommercial 1.0.0, see
+[LICENSE.md](LICENSE.md)). Commercial use only by arrangement. No warranty,
+build at your own risk. Versions published before 16 December 2026 were
+released under the MIT license.
+
+Required Notice: Copyright (c) 2026 Mike Sobczinski (https://bastelix-lab.com)
+
+I do not sell finished devices or kits. If you need something adapted to your
+own setup, you can find me on Fiverr: https://www.fiverr.com/bastelixiot
