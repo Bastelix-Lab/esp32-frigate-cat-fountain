@@ -63,3 +63,16 @@ mal selber im Bad bist und die Automatik nervt.
 - [ ] Helper + Automationen in HA importieren
 - [ ] Erste Nacht beobachten (False-Positives bei Nacht? IR ist nicht dran)
 - [ ] Optional: Nacht-Beleuchtung dezent zuschalten, damit Coral was sieht
+
+## Lizenz und Anpassungen
+
+Private, nicht-kommerzielle Nutzung ist erlaubt (PolyForm Noncommercial 1.0.0,
+siehe [LICENSE.md](LICENSE.md)). Kommerzielle Nutzung nur nach Absprache. Ohne
+Gewähr, Nachbau auf eigenes Risiko. Fassungen, die vor dem 16.12.2026
+veröffentlicht wurden, standen unter der MIT-Lizenz.
+
+Required Notice: Copyright (c) 2026 Mike Sobczinski (https://bastelix-lab.com)
+
+Fertige Geräte oder Bausätze verkaufe ich nicht. Wenn du eine Anpassung für
+deinen eigenen Aufbau brauchst, findest du mich auf Fiverr:
+https://de.fiverr.com/bastelixiot
