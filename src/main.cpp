@@ -13,7 +13,7 @@
 
 #include "secrets.h"
 
-// ---- Freenove ESP32-S3 WROOM CAM (N16R8) – OV2640/OV5640 Pinning ----
+// ---- Freenove ESP32-S3 WROOM CAM – OV2640/OV5640 Pinning ----
 // Layout entspricht der Freenove-CAM (kompatibel mit ESP32-S3-EYE).
 //
 // pin_pwdn und pin_reset sind -1, weil das Board diese Leitungen nicht auf

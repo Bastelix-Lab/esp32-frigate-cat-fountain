@@ -1,27 +1,23 @@
-# ============================================================
-# In bestehende NUC-Frigate config.yaml einfügen.
-# Getestet gegen Frigate 0.17-0 (deine Version).
-# ============================================================
+# Frigate: Kamera "Bad_Waschbecken", läuft so auf Frigate 0.18.
+# In die bestehende config.yaml übernehmen.
 
-
-# ---- 1) go2rtc.streams: NEUE ZEILE ANHÄNGEN ----
-# (deine bestehenden wohnzimmer/arbeitszimmer/flurpi-Einträge unverändert lassen,
-#  nur diese eine Zeile am Ende von `go2rtc.streams` ergänzen)
+# 1) Unter go2rtc.streams ergänzen, ESP-IP durch die Adresse der Kamera ersetzen.
+#    Am besten im Router eine feste Adresse vergeben, sonst steht Frigate nach
+#    einem Adresswechsel ohne Bild da.
 #
-#   bad_waschbecken_main: rtsp://192.168.1.187:554/mjpeg/1
+#    Der ESP kann nur eine RTSP-Verbindung gleichzeitig. go2rtc hält diese eine
+#    Verbindung und verteilt das Bild an alle anderen. Die zweite Zeile erzeugt
+#    H.264 für die Live-Ansicht.
 #
-# Hinweis: Micro-RTSP auf dem ESP unterstützt nur EINE Session gleichzeitig.
-# go2rtc hält genau eine Verbindung zum ESP und verteilt intern beliebig
-# viele Clients — Frigate (detect + record + Live-UI) bekommt damit alles
-# aus einem Stream. Genau dafür ist die Restream-Indirektion da.
+# go2rtc:
+#   streams:
+#     bad_waschbecken_main:
+#       - rtsp://ESP-IP:554/mjpeg/1
+#       - "ffmpeg:bad_waschbecken_main#video=h264#hardware"
 
-
-# ---- 2) cameras: NEUE KAMERA AM ENDE EINFÜGEN ----
+# 2) Kamera ergänzen
 cameras:
   Bad_Waschbecken:
-    # KEIN hwaccel_args hier!
-    # vaapi ist für H.264/H.265. ESP liefert MJPEG → CPU-Decoder von ffmpeg
-    # ist günstiger und vaapi würde nur Warnungen werfen.
     ffmpeg:
       input_args: preset-rtsp-restream
       inputs:
@@ -30,51 +26,45 @@ cameras:
             - detect
             - record
     detect:
-      # ESP streamt nativ 1280x720 ~10 fps, Frigate detect auf 5 fps reicht.
-      # Coral schafft das problemlos zusätzlich zu deinen anderen Cams.
-      width: 1280
-      height: 720
+      enabled: true
+      width: 800            # wie FRAMESIZE_SVGA in src/main.cpp
+      height: 600
       fps: 5
     audio:
       enabled: false
     motion:
-      # Maine Coon bewegt sich schnell, Menschen (= person) sollen NICHT triggern.
-      # Trigger erfolgt sowieso nur über object detection, motion ist nur Vorfilter.
       threshold: 30
     objects:
       track:
         - cat
-        # dog mit aufnehmen für den Fall dass die Maine Coon als 'dog'
-        # klassifiziert wird (kommt bei sehr großen Cats vor). Da ihr keinen
-        # Hund habt, kein False-Positive-Risiko.
-        - dog
+        - dog               # die Maine Coon wird oft als Hund erkannt
       filters:
         cat:
-          min_area: 1500    # Waschbecken ist nah → Katze füllt viel Bild
+          min_area: 1500
           min_score: 0.5
           threshold: 0.7
         dog:
           min_area: 1500
-          min_score: 0.6    # höher, damit menschl. Beine in Hose nicht als dog gelten
+          min_score: 0.6    # höher, damit Hosenbeine nicht als Hund gelten
           threshold: 0.75
     zones:
       becken:
-        # Platzhalter — in Frigate-UI exakt aufs Waschbecken zeichnen,
-        # sobald die Kamera fest montiert ist (Einstellungen → Zone Editor).
-        coordinates: 100,200,1180,200,1180,720,100,720
+        # Für das eigene Waschbecken im Zonen-Editor neu zeichnen. Es zählt die
+        # untere Mitte des erkannten Rahmens, deshalb die Zone eher groß lassen.
+        coordinates: 20,370,700,350,700,600,0,600
         objects:
           - cat
           - dog
     record:
       enabled: true
-      detections:
-        retain:
-          days: 30
-          mode: motion
       continuous:
         days: 0
       motion:
         days: 2
+      detections:
+        retain:
+          days: 30
+          mode: motion
     snapshots:
       enabled: true
       timestamp: true
@@ -83,8 +73,4 @@ cameras:
         default: 7
     live:
       streams:
-        default: bad_waschbecken_main
-    # Bewusst NICHT gesetzt:
-    #   - face_recognition (am Waschbecken geht es nur um die Katzen)
-    #   - onvif (ESP hat keinen ONVIF-Server)
-    #   - audio_transcription (kein Audio)
+        Bad Waschbecken: bad_waschbecken_main

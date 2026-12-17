@@ -1,53 +1,27 @@
-# ======================================================================
-# HOME ASSISTANT – Smart-Katzentränke
-# Stand: 2026-05-12, Frigate-Kamera "Bad_Waschbecken", Zone "becken"
-# ======================================================================
+# Home Assistant: Wasserhahn auf, wenn Frigate eine Katze im Waschbecken sieht.
 #
-# SCHRITT 1) Helper anlegen (Einstellungen → Geräte & Dienste → Helfer)
-#            ODER in configuration.yaml unter `input_boolean:` / `input_number:`
+# In die automations.yaml einfügen oder über die Oberfläche anlegen.
+# Anpassen:
+#   switch.sonoff_swv   dein Ventil
+#   Bad_Waschbecken     Name der Kamera in Frigate
+#   becken              Name der Zone in Frigate
 #
-# input_boolean:
-#   katzentraenke_aktiv:
-#     name: Katzentränke automatisch
-#     icon: mdi:cat
-#
-# input_number:
-#   katze_max_laufzeit:
-#     name: Max. Trinkzeit (Safety-Cutoff)
-#     min: 30
-#     max: 600
-#     step: 10
-#     unit_of_measurement: s
-#     initial: 180
-#     icon: mdi:timer-alert
-#
-# SCHRITT 2) Echte Entity-ID deines Zigbee-Ventils ermitteln
-#            (Einstellungen → Geräte → dein Ventil-Gerät → Entity-IDs kopieren)
-#            und unten überall switch.magnetventil_waschbecken ersetzen.
-#
-# SCHRITT 3) Diese Datei nach /config/automations.yaml einfügen
-#            (oder einzeln über die UI eintragen).
-# ======================================================================
+# mode: restart ist wichtig: Jede neue Meldung von Frigate startet die
+# 2 Minuten Nachlauf von vorn. Eine zusätzliche Maximallaufzeit gibt es nicht.
 
-
-# --- 1) HAUPT-AUTOMATION: Wasser an wenn Katze in Zone -----------------
 - alias: Katzenwasser_auto
   id: katzenwasser_auto
   description: >-
-    Wasserhahn läuft wenn Frigate eine Katze (oder dog-Fallback für die
-    Maine Coon) in Zone "becken" der Kamera Bad_Waschbecken erkennt.
-    2 min Nachlauf, Timer startet bei jedem neuen Detection-Update neu.
-    Triggert NICHT bei Menschen.
+    Wasserhahn läuft, wenn Frigate eine Katze (oder "dog" für die Maine Coon)
+    in der Zone "becken" der Kamera Bad_Waschbecken erkennt.
+    2 Minuten Nachlauf, aktiv von 5 bis 23 Uhr.
+  mode: restart
   triggers:
-    - platform: mqtt
+    - trigger: mqtt
       topic: frigate/events
-      value_template: "{{ value_json.after.label }}"
   conditions:
-    - condition: state
-      entity_id: input_boolean.katzentraenke_aktiv
-      state: "on"
     - condition: template
-      value_template: "{{ trigger.payload_json.after.label in ['cat','dog'] }}"
+      value_template: "{{ trigger.payload_json.after.label in ['cat', 'dog'] }}"
     - condition: template
       value_template: "{{ trigger.payload_json.after.camera == 'Bad_Waschbecken' }}"
     - condition: template
@@ -55,64 +29,14 @@
     - condition: template
       value_template: "{{ trigger.payload_json.type in ['new', 'update'] }}"
     - condition: time
-      after: "06:00:00"
+      after: "05:00:00"
       before: "23:00:00"
-      weekday: [mon, tue, wed, thu, fri, sat, sun]
   actions:
-    - service: switch.turn_on
+    - action: switch.turn_on
       target:
-        entity_id: switch.magnetventil_waschbecken
+        entity_id: switch.sonoff_swv
     - delay:
         minutes: 2
-    - service: switch.turn_off
+    - action: switch.turn_off
       target:
-        entity_id: switch.magnetventil_waschbecken
-  mode: restart
-
-
-# --- 2) SAFETY-CUTOFF: Hard-Limit gegen False-Positive-Dauerwasser -----
-- alias: Katzenwasser_safety_cutoff
-  id: katzenwasser_safety_cutoff
-  description: >-
-    Wenn das Ventil länger als input_number.katze_max_laufzeit (Default 180 s)
-    am Stück offen ist, zwangsabschalten und Benachrichtigung schicken.
-    Schützt gegen den Fall dass Frigate dauerhaft was Katzen-Ähnliches
-    erkennt (Handtuch, Schattenwurf, Wäscheflocke).
-  triggers:
-    - platform: template
-      value_template: >-
-        {{ is_state('switch.magnetventil_waschbecken', 'on')
-           and (as_timestamp(now())
-                - as_timestamp(states.switch.magnetventil_waschbecken.last_changed))
-                >= states('input_number.katze_max_laufzeit') | int }}
-  actions:
-    - service: switch.turn_off
-      target:
-        entity_id: switch.magnetventil_waschbecken
-    - service: persistent_notification.create
-      data:
-        title: Katzentränke Safety-Cutoff
-        message: >-
-          Wasser wurde nach {{ states('input_number.katze_max_laufzeit') }}s
-          Maximaldauer zwangsabgeschaltet. Frigate-Log prüfen
-          (False-Positive oder echter Dauerbesuch?).
-  mode: single
-
-
-# --- 3) MASTER-AUS: Sofort schließen wenn Master-Schalter aus ---------
-- alias: Katzenwasser_master_off
-  id: katzenwasser_master_off
-  description: Master-Schalter aus → laufendes Wasser sofort beenden
-  triggers:
-    - platform: state
-      entity_id: input_boolean.katzentraenke_aktiv
-      to: "off"
-  conditions:
-    - condition: state
-      entity_id: switch.magnetventil_waschbecken
-      state: "on"
-  actions:
-    - service: switch.turn_off
-      target:
-        entity_id: switch.magnetventil_waschbecken
-  mode: single
+        entity_id: switch.sonoff_swv
