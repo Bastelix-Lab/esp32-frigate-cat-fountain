@@ -38,7 +38,7 @@ cameras:
     audio:
       enabled: false
     motion:
-      # Maine Coon bewegt sich schnell, Mike (= person) soll NICHT triggern.
+      # Maine Coon bewegt sich schnell, Menschen (= person) sollen NICHT triggern.
       # Trigger erfolgt sowieso nur über object detection, motion ist nur Vorfilter.
       threshold: 30
     objects:
@@ -85,7 +85,6 @@ cameras:
       streams:
         default: bad_waschbecken_main
     # Bewusst NICHT gesetzt:
-    #   - face_recognition (am Waschbecken sind nur Katzen + Mike,
-    #     Mike-Gesicht macht Flurpi schon)
+    #   - face_recognition (am Waschbecken geht es nur um die Katzen)
     #   - onvif (ESP hat keinen ONVIF-Server)
     #   - audio_transcription (kein Audio)

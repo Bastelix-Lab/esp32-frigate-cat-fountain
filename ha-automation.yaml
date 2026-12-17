@@ -37,7 +37,7 @@
     Wasserhahn läuft wenn Frigate eine Katze (oder dog-Fallback für die
     Maine Coon) in Zone "becken" der Kamera Bad_Waschbecken erkennt.
     2 min Nachlauf, Timer startet bei jedem neuen Detection-Update neu.
-    Triggert NICHT bei Mensch (Mike).
+    Triggert NICHT bei Menschen.
   triggers:
     - platform: mqtt
       topic: frigate/events

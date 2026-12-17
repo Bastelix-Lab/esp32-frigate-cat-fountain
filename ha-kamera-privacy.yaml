@@ -67,7 +67,7 @@ automation:
         entity_id: binary_sensor.badtur_kontakt
         state: "off"
     action:
-      - service: notify.mobile_app_sm_s928b
+      - service: notify.mobile_app_dein_handy  # anpassen
         data:
           title: "Katzentraenke steht still"
           message: >-

@@ -41,12 +41,12 @@ ESP32-S3 + OV5640 ──MJPEG/RTSP──► Frigate (NUC) ──► Coral TPU �
 - Container neu starten
 
 ## Home Assistant
-- `ha-automation.yaml` enthält Helper (input_boolean, timer, input_number) und 4 Automationen:
-  - **An** wenn Katze in Zone gesichtet
-  - **Nachlauf-Timer (45s)** startet wenn Katze weg
-  - **Aus** wenn Nachlauf abgelaufen
+- `ha-automation.yaml` enthält Helper (input_boolean, input_number) und 3 Automationen:
+  - **Wasser an** wenn eine Katze in der Zone gesichtet wird, aktiv von 6 bis 23 Uhr.
+    2 Minuten nach der letzten Erkennung geht das Wasser wieder aus.
   - **Sicherheits-Cutoff** nach max. 3 min (gegen den Fall dass Frigate eine
     Wäscheflocke dauerhaft für eine Katze hält)
+  - **Sofort aus** wenn der Master-Schalter ausgeht
 
 Dazu ein `input_boolean.katzentraenke_aktiv` als Master-Schalter — falls du
 mal selber im Bad bist und die Automatik nervt.

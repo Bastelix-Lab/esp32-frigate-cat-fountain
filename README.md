@@ -71,11 +71,11 @@ that part.
 
 `ha-automation.yaml` contains the helpers (`input_boolean` master switch,
 `input_number` for the safety limit) and the automations: valve opens when
-a cat is in the zone, run-on delay after the cat leaves (retriggers on
-every detection update via `mode: restart`), a hard safety cutoff in case
-Frigate decides a towel is a cat at 3 am, and instant close when the
-master switch goes off — useful when you're brushing your teeth and don't
-want an audience-activated faucet.
+a cat is in the zone (active from 6 am to 11 pm), two-minute run-on after
+the last detection (retriggers on every update via `mode: restart`), a hard
+safety cutoff in case Frigate decides a towel is a cat, and instant close
+when the master switch goes off — useful when you're brushing your teeth
+and don't want an audience-activated faucet.
 
 ## Switching the camera off (it's a bathroom)
 
